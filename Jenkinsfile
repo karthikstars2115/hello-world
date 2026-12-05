@@ -1,3 +1,4 @@
+
 pipeline {
     agent any
 
@@ -32,10 +33,44 @@ pipeline {
                 sh '''
                     pwd
                     ls -la
-                    git branch --show-current
                     git log -1 --oneline
                     mvn -version
                 '''
+            }
+        }
+
+        stage('Build') {
+            steps {
+                sh 'mvn clean compile'
+            }
+        }
+
+        stage('Unit Test') {
+            steps {
+                sh 'mvn test'
+            }
+
+            post {
+                always {
+                    junit '**/target/surefire-reports/TEST-*.xml'
+                }
+            }
+        }
+
+        stage('Package') {
+            steps {
+                sh 'mvn package -DskipTests'
+            }
+        }
+
+        stage('Archive Artifact') {
+            steps {
+                sh 'ls -lh webapp/target/*.war'
+
+                archiveArtifacts(
+                    artifacts: 'webapp/target/*.war',
+                    fingerprint: true
+                )
             }
         }
     }
