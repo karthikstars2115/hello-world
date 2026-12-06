@@ -6,12 +6,16 @@ pipeline {
         skipDefaultCheckout()
     }
 
-    environment {
-        APP_NAME = 'hello-world'
-        DEPLOY_ENV = 'DEV'
-        MAVEN_HOME = '/opt/maven'
-        PATH = "${MAVEN_HOME}/bin:${env.PATH}"
-    }
+    eenvironment {
+    APP_NAME = 'hello-world'
+    DEPLOY_ENV = 'DEV'
+    MAVEN_HOME = '/opt/maven'
+    PATH = "${MAVEN_HOME}/bin:${env.PATH}"
+
+    TOMCAT_URL = 'http://172.31.38.135:8080'
+    TOMCAT_CREDENTIALS_ID = 'tomcat_deployer'
+    CONTEXT_PATH = '/webapp'
+}
 
     stages {
         stage('Application Details') {
@@ -73,6 +77,37 @@ pipeline {
                 )
             }
         }
+
+stage('Validate Tomcat Credentials') {
+    steps {
+        withCredentials([
+            usernamePassword(
+                credentialsId: env.TOMCAT_CREDENTIALS_ID,
+                usernameVariable: 'TOMCAT_USER',
+                passwordVariable: 'TOMCAT_PASSWORD'
+            )
+        ]) {
+            sh '''
+                set +x
+
+                echo "Validating Tomcat Manager access..."
+
+                RESPONSE=$(curl --fail --silent --show-error \
+                    --connect-timeout 10 \
+                    --max-time 30 \
+                    --user "$TOMCAT_USER:$TOMCAT_PASSWORD" \
+                    "$TOMCAT_URL/manager/text/list")
+
+                echo "$RESPONSE"
+
+                echo "$RESPONSE" | grep -q '^OK -'
+
+                echo "Tomcat credential validation successful."
+            '''
+        }
+    }
+}
+
     }
 
     post {
