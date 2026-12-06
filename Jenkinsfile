@@ -6,7 +6,7 @@ pipeline {
         skipDefaultCheckout()
     }
 
-    eenvironment {
+    environment {
     APP_NAME = 'hello-world'
     DEPLOY_ENV = 'DEV'
     MAVEN_HOME = '/opt/maven'
