@@ -15,6 +15,7 @@ pipeline {
     TOMCAT_URL = 'http://172.31.38.135:8080'
     TOMCAT_CREDENTIALS_ID = 'tomcat_deployer'
     CONTEXT_PATH = '/webapp'
+    WAR_FILE = 'webapp/target/webapp.war'
 }
 
     stages {
@@ -103,6 +104,43 @@ stage('Validate Tomcat Credentials') {
                 echo "$RESPONSE" | grep -q '^OK -'
 
                 echo "Tomcat credential validation successful."
+            '''
+        }
+    }
+}
+
+stage('Deploy to Tomcat') {
+    steps {
+        withCredentials([
+            usernamePassword(
+                credentialsId: env.TOMCAT_CREDENTIALS_ID,
+                usernameVariable: 'TOMCAT_USER',
+                passwordVariable: 'TOMCAT_PASSWORD'
+            )
+        ]) {
+            sh '''
+                set +x
+
+                echo "Starting deployment to Tomcat..."
+                echo "Environment: $DEPLOY_ENV"
+                echo "Application: $APP_NAME"
+                echo "Artifact: $WAR_FILE"
+                echo "Context: $CONTEXT_PATH"
+
+                test -s "$WAR_FILE"
+
+                RESPONSE=$(curl --fail --silent --show-error \
+                    --connect-timeout 10 \
+                    --max-time 120 \
+                    --user "$TOMCAT_USER:$TOMCAT_PASSWORD" \
+                    --upload-file "$WAR_FILE" \
+                    "$TOMCAT_URL/manager/text/deploy?path=$CONTEXT_PATH&update=true")
+
+                echo "$RESPONSE"
+
+                echo "$RESPONSE" | grep -q '^OK -'
+
+                echo "Tomcat deployment successful."
             '''
         }
     }
