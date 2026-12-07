@@ -146,6 +146,36 @@ stage('Deploy to Tomcat') {
     }
 }
 
+
+stage('Smoke Test') {
+    steps {
+        sh '''
+            echo "Starting post-deployment smoke test..."
+
+            APP_URL="$TOMCAT_URL$CONTEXT_PATH/"
+
+            echo "Testing application: $APP_URL"
+
+            HTTP_STATUS=$(curl --silent --show-error \
+                --connect-timeout 10 \
+                --max-time 30 \
+                --output /dev/null \
+                --write-out "%{http_code}" \
+                "$APP_URL")
+
+            echo "HTTP Status: $HTTP_STATUS"
+
+            if [ "$HTTP_STATUS" = "200" ]; then
+                echo "Smoke test passed."
+            else
+                echo "Smoke test failed."
+                exit 1
+            fi
+        '''
+    }
+}
+
+
     }
 
     post {
