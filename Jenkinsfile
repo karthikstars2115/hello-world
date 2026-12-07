@@ -5,6 +5,9 @@ pipeline {
     options {
         skipDefaultCheckout()
     }
+    triggers {
+    pollSCM('H/5 * * * *')
+}
 
     environment {
     APP_NAME = 'hello-world'
