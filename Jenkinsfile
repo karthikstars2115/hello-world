@@ -6,7 +6,7 @@ pipeline {
         skipDefaultCheckout()
     }
     triggers {
-    pollSCM('H/5 * * * *')
+    githubPush()
 }
 
     environment {
