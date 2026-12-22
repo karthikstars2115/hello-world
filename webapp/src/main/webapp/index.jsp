@@ -16,6 +16,10 @@
     <input type="text" placeholder="Enter Email" name="email" id="email" required>
     <br>
 
+    <label for="email"><b>Enter backup Email</b></label>
+    <input type="text" placeholder="Enter Email" name="email" id="email" required>
+    <br>
+
     <label for="email"><b>Enter Address</b></label>
     <input type="text" placeholder="Enter Address" name="email" id="address" required>
     <br>
