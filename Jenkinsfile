@@ -137,7 +137,7 @@ stage('Deploy to Tomcat') {
                     --max-time 120 \
                     --user "$TOMCAT_USER:$TOMCAT_PASSWORD" \
                     --upload-file "$WAR_FILE" \
-                    "$TOMCAT_URL/manager/text/deploy?path=$CONTEXT_PATH&update=true")
+                    "http://172.31.38.135:9999/manager/text/deploy?path=$CONTEXT_PATH&update=true")
 
                 echo "$RESPONSE"
 
