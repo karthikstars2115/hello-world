@@ -3,8 +3,9 @@ pipeline {
     agent any
 
     options {
-        skipDefaultCheckout()
-    }
+    skipDefaultCheckout()
+    disableConcurrentBuilds()
+}
     triggers {
     githubPush()
 }
@@ -19,6 +20,11 @@ pipeline {
     TOMCAT_CREDENTIALS_ID = 'tomcat_deployer'
     CONTEXT_PATH = '/webapp'
     WAR_FILE = 'webapp/target/webapp.war'
+    ROLLBACK_BUILD = '26'
+
+ROLLBACK_WAR = '/var/lib/jenkins/jobs/hello-world-pipeline/builds/26/archive/webapp/target/webapp.war'
+
+ROLLBACK_SHA256 = 'db43ed9eb92adb6b29a616795baba9bde8c30082e9c75290c0c2725d3254b00c'
 }
 
     stages {
@@ -111,7 +117,21 @@ stage('Validate Tomcat Credentials') {
         }
     }
 }
+stage('Validate Rollback Artifact') {
+    steps {
+        sh '''
+            echo "Validating rollback artifact..."
+            echo "Rollback build: $ROLLBACK_BUILD"
 
+            test -s "$ROLLBACK_WAR"
+
+            echo "$ROLLBACK_SHA256  $ROLLBACK_WAR" \
+                | sha256sum -c -
+
+            echo "Rollback artifact validation successful."
+        '''
+    }
+}
 stage('Deploy to Tomcat') {
     steps {
         withCredentials([
@@ -152,32 +172,110 @@ stage('Deploy to Tomcat') {
 
 stage('Smoke Test') {
     steps {
-        sh '''
-            echo "Starting post-deployment smoke test..."
+        script {
+            def smokeResult = sh(
+                returnStatus: true,
+                script: '''
+                    echo "Starting post-deployment smoke test..."
 
-            APP_URL="$TOMCAT_URL$CONTEXT_PATH/"
+                    APP_URL="$TOMCAT_URL$CONTEXT_PATH/"
 
-            echo "Testing application: $APP_URL"
+                    echo "Testing application: $APP_URL"
 
-            HTTP_STATUS=$(curl --silent --show-error \
-                --connect-timeout 10 \
-                --max-time 30 \
-                --output /dev/null \
-                --write-out "%{http_code}" \
-                "$APP_URL")
+                    HTTP_STATUS=$(curl --silent --show-error \
+                        --connect-timeout 10 \
+                        --max-time 30 \
+                        --output /dev/null \
+                        --write-out "%{http_code}" \
+                        "$APP_URL") || exit 1
 
-            echo "HTTP Status: $HTTP_STATUS"
+                    echo "HTTP Status: $HTTP_STATUS"
 
-            if [ "$HTTP_STATUS" = "200" ]; then
-                echo "Smoke test passed."
-            else
-                echo "Smoke test failed."
-                exit 1
-            fi
-        '''
+                    if [ "$HTTP_STATUS" = "200" ]; then
+                        echo "Smoke test passed."
+                        exit 0
+                    else
+                        echo "Smoke test failed."
+                        exit 1
+                    fi
+                '''
+            )
+
+            if (smokeResult != 0) {
+                env.ROLLBACK_REQUIRED = 'true'
+                echo 'Smoke test failed. Automatic rollback required.'
+            } else {
+                env.ROLLBACK_REQUIRED = 'false'
+            }
+        }
     }
 }
+stage('Automatic Rollback') {
+    when {
+        expression {
+            env.ROLLBACK_REQUIRED == 'true'
+        }
+    }
 
+    steps {
+        withCredentials([
+            usernamePassword(
+                credentialsId: env.TOMCAT_CREDENTIALS_ID,
+                usernameVariable: 'TOMCAT_USER',
+                passwordVariable: 'TOMCAT_PASSWORD'
+            )
+        ]) {
+            sh '''
+                set +x
+                set -e
+
+                echo "Starting automatic rollback..."
+                echo "Restoring build: $ROLLBACK_BUILD"
+
+                test -s "$ROLLBACK_WAR"
+
+                echo "$ROLLBACK_SHA256  $ROLLBACK_WAR" \
+                    | sha256sum -c -
+
+                RESPONSE=$(curl --fail --silent --show-error \
+                    --connect-timeout 10 \
+                    --max-time 120 \
+                    --user "$TOMCAT_USER:$TOMCAT_PASSWORD" \
+                    --upload-file "$ROLLBACK_WAR" \
+                    "$TOMCAT_URL/manager/text/deploy?path=$CONTEXT_PATH&update=true")
+
+                echo "$RESPONSE"
+
+                echo "$RESPONSE" | grep -q '^OK -'
+
+                echo "Rollback deployment successful."
+
+                APP_URL="$TOMCAT_URL$CONTEXT_PATH/"
+
+                HTTP_STATUS=$(curl --silent --show-error \
+                    --connect-timeout 10 \
+                    --max-time 30 \
+                    --output /dev/null \
+                    --write-out "%{http_code}" \
+                    "$APP_URL")
+
+                echo "Rollback HTTP Status: $HTTP_STATUS"
+
+                test "$HTTP_STATUS" = "200"
+
+                echo "Automatic rollback completed successfully."
+            '''
+        }
+
+        error('New release failed smoke test. Previous version restored.')
+    }
+
+    post {
+        failure {
+            echo 'Release failed. Review rollback execution and verification logs.'
+        }
+    }
+}
 
     }
 
