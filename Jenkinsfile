@@ -178,7 +178,7 @@ stage('Smoke Test') {
                 script: '''
                     echo "Starting post-deployment smoke test..."
 
-                    APP_URL="$TOMCAT_URL$CONTEXT_PATH/invalid-health-check"
+                    APP_URL="$TOMCAT_URL$CONTEXT_PATH/"
 
                     echo "Testing application: $APP_URL"
 
