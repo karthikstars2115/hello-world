@@ -1,0 +1,52 @@
+name: Maven CI Pipeline
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  APP_NAME: hello-world
+  DEPLOY_ENV: DEV
+
+jobs:
+  validate-workspace:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Application Details
+        run: |
+          echo "Application: $APP_NAME"
+          echo "Environment: $DEPLOY_ENV"
+          echo "Run Number: $GITHUB_RUN_NUMBER"
+
+      - name: Workspace Before Checkout
+        run: |
+          pwd
+          ls -la
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Validate Workspace
+        run: |
+          pwd
+          ls -la
+          git log -1 --oneline
+
+      - name: Validate Build Tools
+        run: |
+          java -version
+          mvn -version
+          git --version
+
+      - name: GitHub Environment Details
+        run: |
+          echo "Repository: $GITHUB_REPOSITORY"
+          echo "Branch: $GITHUB_REF_NAME"
+          echo "Commit: $GITHUB_SHA"
+          echo "Workspace: $GITHUB_WORKSPACE"
+          echo "Triggered by: $GITHUB_ACTOR"
+          echo "Event: $GITHUB_EVENT_NAME"
+          echo "Runner OS: $RUNNER_OS"
