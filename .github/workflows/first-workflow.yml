@@ -1,0 +1,35 @@
+name: First GitHub Actions Workflow
+
+on:
+  workflow_dispatch:
+
+jobs:
+  hello-world:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Print welcome message
+        run: echo "Welcome to GitHub Actions"
+
+      - name: Check runner environment
+        run: |
+          echo "Hostname:"
+          hostname
+
+          echo "Current user:"
+          whoami
+
+          echo "Working directory:"
+          pwd
+
+          echo "Operating system:"
+          cat /etc/os-release
+
+          echo "CPU information:"
+          nproc
+
+          echo "Memory information:"
+          free -h
+
+          echo "Disk information:"
+          df -h
