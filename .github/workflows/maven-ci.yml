@@ -54,4 +54,30 @@ jobs:
         run: |
           ls -lh webapp/target/*.war
           test -s webapp/target/webapp.war
-          sha256sum webapp/target/webapp.war
+
+          cd webapp/target
+          sha256sum webapp.war > webapp.war.sha256
+
+          cat webapp.war.sha256
+          sha256sum -c webapp.war.sha256
+      
+      - name: Upload WAR Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: webapp-build-${{ github.run_number }}
+          path: |
+            webapp/target/webapp.war
+            webapp/target/webapp.war.sha256
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Upload Unit Test Reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: unit-test-reports-${{ github.run_number }}
+          path: |
+            **/target/surefire-reports/*.xml
+            **/target/surefire-reports/*.txt
+          retention-days: 30
+          if-no-files-found: warn
